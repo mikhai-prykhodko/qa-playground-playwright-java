@@ -1,0 +1,13 @@
+target/
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# Allure report output
+allure-report/
+
+# Local settings (template: .env.example)
+.env
+.env.*
+!.env.example

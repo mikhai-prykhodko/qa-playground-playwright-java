@@ -1,0 +1,134 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Nightly run, so a problem with the pinned app image is noticed even without a commit here.
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+    inputs:
+      app_image:
+        description: 'Override the app image, e.g. ghcr.io/mikhai-prykhodko/qa-playground:edge (empty = pinned in pom.xml)'
+        required: false
+        default: ''
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Checks (JDK ${{ matrix.java }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # 21 is the project's Java version; 25 (the newest LTS) checks that it already builds there.
+        java: ['21', '25']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Formatting and lint rules
+        run: ./mvnw -B -ntp spotless:check checkstyle:check
+      - name: Compile with Error Prone (warnings fail)
+        run: ./mvnw -B -ntp test-compile
+      - name: Test id rules
+        run: ./mvnw -B -ntp test -Dgroups=meta
+
+  tests:
+    name: Tests ${{ matrix.market }}-${{ matrix.lang }} · ${{ matrix.browser }}
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # every market and language in Chromium …
+          - { market: ch, lang: de, browser: chromium }
+          - { market: ch, lang: fr, browser: chromium }
+          - { market: ch, lang: it, browser: chromium }
+          - { market: de, lang: de, browser: chromium }
+          - { market: at, lang: de, browser: chromium }
+          - { market: uk, lang: en, browser: chromium }
+          # … and the reference market in the other engines
+          - { market: ch, lang: de, browser: firefox }
+          - { market: ch, lang: de, browser: webkit }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Install ${{ matrix.browser }} with its system libraries
+        run: ./mvnw -B -ntp -q exec:java -Dexec.args="install --with-deps ${{ matrix.browser }}"
+      - name: Run tests (the app runs in Docker, started by Testcontainers)
+        env:
+          APP_IMAGE_OVERRIDE: ${{ inputs.app_image }}
+        run: >
+          ./mvnw -B -ntp test
+          -Dbase.url=
+          ${APP_IMAGE_OVERRIDE:+-Dapp.image=$APP_IMAGE_OVERRIDE}
+          -Dmarket=${{ matrix.market }}
+          -Dlang=${{ matrix.lang }}
+          -Dbrowser=${{ matrix.browser }}
+          -Dsurefire.rerunFailingTestsCount=1
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: allure-results-${{ matrix.market }}-${{ matrix.lang }}-${{ matrix.browser }}
+          path: target/allure-results
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
+        with:
+          name: traces-${{ matrix.market }}-${{ matrix.lang }}-${{ matrix.browser }}
+          path: target/traces
+          retention-days: 7
+
+  report:
+    name: Allure report
+    needs: tests
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: allure-results
+          pattern: allure-results-*
+          merge-multiple: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Build one report from all matrix jobs
+        run: npx --yes allure@3 generate allure-results -o allure-report --name "QA Playground · Playwright Java"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: allure-report
+
+  deploy-report:
+    name: Publish report to GitHub Pages
+    needs: report
+    # publish even when tests fail, so the report shows what broke; never from pull requests
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

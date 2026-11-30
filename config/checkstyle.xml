@@ -1,0 +1,63 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC
+  "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN"
+  "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!--
+  Lint rules for test code (the ESLint of this repo). Formatting itself is Spotless' job,
+  so there are no whitespace or line-length rules here. Errors fail `make check` and CI.
+-->
+<module name="Checker">
+  <property name="charset" value="UTF-8"/>
+  <property name="severity" value="error"/>
+
+  <!-- Playwright waits on its own: fixed sleeps make tests slow AND flaky (playwright/no-wait-for-timeout). -->
+  <module name="RegexpSingleline">
+    <property name="format" value="Thread\.sleep\(|\.waitForTimeout\("/>
+    <property name="message" value="No fixed sleeps: use a web-first assertion (assertThat(locator).isVisible()) or wait for an event."/>
+  </module>
+
+  <!-- A forced click skips Playwright's actionability checks; justify it with a comment on the line. -->
+  <module name="RegexpSingleline">
+    <property name="format" value="setForce\(true\)(?!.*//)"/>
+    <property name="message" value="setForce(true) needs a reason in a comment on the same line."/>
+  </module>
+
+  <!-- Playwright runs Java Patterns in the browser's JavaScript regex engine, which has no \Q…\E quoting. -->
+  <module name="RegexpSingleline">
+    <property name="format" value="Pattern\.quote\("/>
+    <property name="message" value="Pattern.quote() produces \Q…\E, which Playwright's JavaScript regex engine does not understand: escape the characters instead."/>
+  </module>
+
+  <module name="TreeWalker">
+    <!-- Imports -->
+    <module name="AvoidStarImport"/>
+    <module name="RedundantImport"/>
+    <module name="UnusedImports"/>
+    <module name="IllegalImport">
+      <!-- tests use web-first assertions from Playwright and AssertJ, not JUnit's -->
+      <property name="illegalClasses" value="org.junit.jupiter.api.Assertions"/>
+    </module>
+
+    <!-- Naming -->
+    <module name="TypeName"/>
+    <module name="MethodName"/>
+    <module name="ConstantName"/>
+    <module name="LocalVariableName"/>
+    <module name="MemberName"/>
+    <module name="ParameterName"/>
+
+    <!-- Bugs and readability -->
+    <module name="EqualsHashCode"/>
+    <module name="SimplifyBooleanExpression"/>
+    <module name="SimplifyBooleanReturn"/>
+    <module name="OneStatementPerLine"/>
+    <module name="MultipleVariableDeclarations"/>
+    <module name="ModifierOrder"/>
+    <module name="NeedBraces">
+      <property name="allowSingleLineStatement" value="true"/>
+    </module>
+    <module name="MissingSwitchDefault"/>
+    <module name="HideUtilityClassConstructor"/>
+    <module name="FinalClass"/>
+  </module>
+</module>

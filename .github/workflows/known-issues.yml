@@ -1,0 +1,87 @@
+name: Known issues
+
+# The bug report run: the same suite with the known-issue markers switched off
+# (-Dknown.issues=report), so every known bug fails for real and shows in the report with its
+# id. Each job's summary lists the failures by bug id. A job is green while only KNOWN bugs fail,
+# and red when a test fails that is not in the register (a new bug or a broken test) or when no
+# results were written. Known bugs that pass again are reported as "fixed?".
+
+on:
+  schedule:
+    - cron: '0 5 * * 1' # Mondays
+  workflow_dispatch:
+    inputs:
+      app_image:
+        description: 'Override the app image (empty = pinned in pom.xml)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  known-issues:
+    name: Known issues ${{ matrix.market }}-${{ matrix.lang }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { market: ch, lang: de }
+          - { market: ch, lang: fr }
+          - { market: ch, lang: it }
+          - { market: de, lang: de }
+          - { market: at, lang: de }
+          - { market: uk, lang: en }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Install Chromium with its system libraries
+        run: ./mvnw -B -ntp -q exec:java -Dexec.args="install --with-deps chromium"
+      - name: Run the suite without known-issue markers
+        # known bugs make this step fail by design; the summary step below decides the job result
+        continue-on-error: true
+        env:
+          APP_IMAGE_OVERRIDE: ${{ inputs.app_image }}
+        run: >
+          ./mvnw -B -ntp test
+          -Dbase.url=
+          ${APP_IMAGE_OVERRIDE:+-Dapp.image=$APP_IMAGE_OVERRIDE}
+          -Dmarket=${{ matrix.market }}
+          -Dlang=${{ matrix.lang }}
+          -Dknown.issues=report
+      - name: Summary by bug id (fails only on failures that are not a known bug)
+        if: ${{ !cancelled() }}
+        run: python3 scripts/known_issues_summary.py target/allure-results
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: allure-results-${{ matrix.market }}-${{ matrix.lang }}
+          path: target/allure-results
+          retention-days: 30
+
+  report:
+    name: Bug report
+    needs: known-issues
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: allure-results
+          pattern: allure-results-*
+          merge-multiple: true
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npx --yes allure@3 generate allure-results -o bug-report --name "Known issues · Playwright Java"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bug-report
+          path: bug-report
+          retention-days: 30
