@@ -124,7 +124,9 @@ class ProductPageTest {
 
         assumeTrue(lowId.isPresent(), "No low-stock product right now");
 
-        int stock = step("open low-stock product " + lowId.get(), () -> {
+        // Integer, not int: step() is generic (<T> T step(…)) and T cannot be a primitive; with an int target
+        // IntelliJ reports "int cannot be converted to Integer" (javac accepts both)
+        Integer stock = step("open low-stock product " + lowId.get(), () -> {
             productPage.openProduct(lowId.get());
             int left = Integer.parseInt(productPage.stock.innerText().replaceAll("\\D", ""));
 
@@ -274,7 +276,7 @@ class ProductPageTest {
                         .doesNotContain(id));
 
         ProductCard target = productPage.relatedCard(0);
-        ProductCard.Info info = target.read();
+        ProductCard.Details info = target.read();
 
         step("the first related card opens " + info.id(), () -> {
             target.open();

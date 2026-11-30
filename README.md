@@ -215,7 +215,8 @@ app image, e.g. `:edge`):
 
 | Job | What |
 |---|---|
-| Checks (JDK 21 and 25) | formatting, Checkstyle, Error Prone compile, test-id rules — no browser needed |
+| Checks (JDK 21) | formatting, Checkstyle, Error Prone compile, test-id rules — no browser needed; the tests start only when these pass |
+| Checks (JDK 25, compatibility) | the same on the newest LTS, reported separately; does not block the tests |
 | Tests (8 jobs) | `ch-de`, `ch-fr`, `ch-it`, `de-de`, `at-de`, `uk-en` in Chromium, plus `ch-de` in Firefox and WebKit. Each installs its browser with its Linux libraries and starts the pinned app image with **Testcontainers**; one rerun for a failing test |
 | Allure report | merges the results of all jobs into one report. Every result carries `market` and `browser` as parameters, so the same test in two markets stays two results |
 | Publish | the report goes to GitHub Pages (only from `main`) |

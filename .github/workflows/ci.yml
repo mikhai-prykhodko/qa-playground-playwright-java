@@ -23,20 +23,36 @@ permissions:
 
 jobs:
   checks:
-    name: Checks (JDK ${{ matrix.java }})
+    name: Checks (JDK 21)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        # 21 is the project's Java version; 25 (the newest LTS) checks that it already builds there.
-        java: ['21', '25']
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: ${{ matrix.java }}
+          java-version: '21'
+          cache: maven
+      - name: Formatting and lint rules
+        run: ./mvnw -B -ntp spotless:check checkstyle:check
+      - name: Compile with Error Prone (warnings fail)
+        run: ./mvnw -B -ntp test-compile
+      - name: Test id rules
+        run: ./mvnw -B -ntp test -Dgroups=meta
+
+  # Forward compatibility: the same checks on the newest LTS. Reported on its own and does not block
+  # the tests, which run on the project's Java version (21). A failure here means "fix before moving
+  # to 25" (e.g. Error Prone checks that only fire with JDK 25's class library).
+  jdk25:
+    name: Checks (JDK 25, compatibility)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
           cache: maven
       - name: Formatting and lint rules
         run: ./mvnw -B -ntp spotless:check checkstyle:check
@@ -100,7 +116,8 @@ jobs:
   report:
     name: Allure report
     needs: tests
-    if: ${{ !cancelled() }}
+    # also when tests failed (the report shows what broke), but not when they never ran
+    if: ${{ !cancelled() && needs.tests.result != 'skipped' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v8
@@ -121,7 +138,7 @@ jobs:
     name: Publish report to GitHub Pages
     needs: report
     # publish even when tests fail, so the report shows what broke; never from pull requests
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
+    if: ${{ !cancelled() && needs.report.result == 'success' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
       pages: write

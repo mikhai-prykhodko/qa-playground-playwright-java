@@ -81,7 +81,7 @@ class EcommerceTrackingTest {
         @DisplayName("opening a product sends select_item and view_item with the card price")
         void selectAndViewItem(ShopPage shopPage, Page page) {
             String id = shopPage.productIds().getFirst();
-            ProductCard.Info card = shopPage.card(id).read();
+            ProductCard.Details card = shopPage.card(id).read();
 
             shopPage.card(id).open();
             page.waitForCondition(() -> events(page, "view_item").size() == 1);
@@ -300,11 +300,14 @@ class EcommerceTrackingTest {
                         .filter(Objects::nonNull)
                         .filter(FUNNEL::contains)
                         .toList();
-                List<Integer> firstIndex = FUNNEL.stream().map(names::indexOf).toList();
+                // indexOf returns an int: mapToInt + boxed() keeps the boxing explicit (IntelliJ misreads
+                // map(names::indexOf) as "cannot convert int to Integer"; javac accepts both)
+                List<Integer> firstIndex =
+                        FUNNEL.stream().mapToInt(names::indexOf).boxed().toList();
 
                 Assertions.assertThat(firstIndex)
                         .as("all funnel steps present: " + String.join(" → ", names))
-                        .doesNotContain(-1)
+                        .doesNotContain(Integer.valueOf(-1))
                         .isSorted();
             });
 

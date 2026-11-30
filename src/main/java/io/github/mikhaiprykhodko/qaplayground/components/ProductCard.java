@@ -25,7 +25,7 @@ public final class ProductCard extends BaseComponent {
     }
 
     /** Everything a card shows, read in one go: the expected values for later steps. */
-    public record Info(String id, String name, BigDecimal price, String currency, Stock stock) {}
+    public record Details(String id, String name, BigDecimal price, String currency, Stock stock) {}
 
     public final Locator link = root.getByTestId("product-link");
     public final Locator name = root.getByTestId("product-name");
@@ -49,10 +49,10 @@ public final class ProductCard extends BaseComponent {
         return Money.parse(price.getAttribute("data-amount"));
     }
 
-    public Info read() {
+    public Details read() {
         String text = name.textContent();
 
-        return new Info(
+        return new Details(
                 requireNonNull(root.getAttribute("data-product-id"), "data-product-id"),
                 text == null ? "" : text.trim(),
                 priceAmount(),

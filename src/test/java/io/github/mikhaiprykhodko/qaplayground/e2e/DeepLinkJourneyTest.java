@@ -43,7 +43,7 @@ class DeepLinkJourneyTest {
         // the sender picks a product in the live shop (not always the first one)
         shopping.openShop();
         List<String> ids = shopPage.inStockProductIds();
-        ProductCard.Info shared = shopPage.card(ids.getLast()).read();
+        ProductCard.Details shared = shopPage.card(ids.getLast()).read();
         String link = ctx.urlPrefix() + "/shop/" + shared.id();
 
         // the recipient: a brand-new browser context, nothing shared with the sender

@@ -51,7 +51,7 @@ class ShopCatalogTest {
 
         for (String id : ids) {
             step(id + ": the card opens a page with the same name and price", () -> {
-                ProductCard.Info card = shopPage.card(id).read();
+                ProductCard.Details card = shopPage.card(id).read();
 
                 shopPage.card(id).open();
                 assertThat(page).hasURL(Pattern.compile("/shop/" + id + "$"));

@@ -40,7 +40,7 @@ public final class ShoppingFlow extends BaseFlow {
         String id = shopPage.directlyAddableProductIds().stream()
                 .findFirst()
                 .orElseThrow(() -> new TestAbortedException("No in-stock product can be added straight from the shop"));
-        ProductCard.Info card = shopPage.card(id).read();
+        ProductCard.Details card = shopPage.card(id).read();
 
         shopPage.addToCart(id, quantity);
 
@@ -54,10 +54,10 @@ public final class ShoppingFlow extends BaseFlow {
     /** The cheapest directly addable product below a price limit (e.g. the free-shipping threshold). */
     @Step("Add the cheapest product below {limit}")
     public AddedProduct addCheapestProductBelow(BigDecimal limit) {
-        ProductCard.Info cheapest = shopPage.directlyAddableProductIds().stream()
+        ProductCard.Details cheapest = shopPage.directlyAddableProductIds().stream()
                 .map(id -> shopPage.card(id).read())
                 .filter(card -> card.price().compareTo(limit) < 0)
-                .min(Comparator.comparing(ProductCard.Info::price))
+                .min(Comparator.comparing(ProductCard.Details::price))
                 .orElseThrow(() -> new TestAbortedException("No addable product below " + limit));
 
         shopPage.addToCart(cheapest.id());
